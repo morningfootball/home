@@ -1643,12 +1643,18 @@
       $('#app').innerHTML = `<div class="wrap page"><p class="empty"><b>The data could not be loaded.</b><br>${esc(e.message || '')}<br>If you just set this up, check SCRIPT_URL in config.js and that the Apps Script is deployed with access set to Anyone.</p></div>`;
     }
     window.addEventListener('hashchange', route);
-    // on a phone the bottom tabs slide away while scrolling down and come back when scrolling up
-    { let ly = window.scrollY, tick = false;
-      window.addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; const y = Math.max(0, window.scrollY), d = y - ly;
-        if (y < 60 || d < -6 || window.innerHeight + y >= document.documentElement.scrollHeight - 4) document.body.classList.remove('nav-hide'); else if (d > 6) document.body.classList.add('nav-hide');
-        if (Math.abs(d) > 6) ly = y; }); }, { passive: true });
-      window.addEventListener('hashchange', () => document.body.classList.remove('nav-hide')); }
+    // the bar follows the scroll: it slides down as you scroll down and back up as you scroll up, then settles open or shut
+    { const nav = document.getElementById('nav'), B = document.body; let ly = window.scrollY, off = 0, idle = 0, tick = false;
+      const H = () => (nav ? nav.offsetHeight : 60) + 30;
+      const apply = anim => { if (!nav) return; const h = H(); nav.style.transition = anim ? 'transform .34s cubic-bezier(.22,.9,.28,1), opacity .28s ease' : 'none'; nav.style.transform = 'translate3d(0,' + off.toFixed(1) + 'px,0)'; nav.style.opacity = String(Math.max(0, 1 - off / h * .95).toFixed(2)); B.classList.toggle('nav-hide', off >= h - 1); };
+      const settle = () => { off = off > H() * .45 ? H() : 0; apply(true); };
+      window.addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false;
+        if (getComputedStyle(nav).position !== 'fixed') return;
+        const y = Math.max(0, window.scrollY), d = y - ly; ly = y;
+        if (y < 24 || window.innerHeight + y >= document.documentElement.scrollHeight - 2) { if (off) { off = 0; apply(true); } return; }
+        off = Math.min(H(), Math.max(0, off + d)); apply(false);
+        clearTimeout(idle); idle = setTimeout(settle, 140); }); }, { passive: true });
+      window.addEventListener('hashchange', () => { if (off) { off = 0; apply(true); } }); }
   }
   boot();
 })();
