@@ -714,19 +714,3 @@ button.bitem{display:block;width:100%;background:none;border:0;padding:0;cursor:
   nav#nav,body.nav-hide nav#nav{transition:none;transform:translate3d(0,0,0);opacity:1}
   body.nav-hide nav#nav{pointer-events:none}
 }
-/* extra gloss: a diagonal reflection and a bright top edge */
-@media(max-width:720px){
-  nav#nav{
-    background:linear-gradient(180deg,rgba(255,255,255,.7) 0%,rgba(255,255,255,.3) 55%,rgba(255,255,255,.42) 100%);
-    -webkit-backdrop-filter:blur(26px) saturate(2.1) brightness(1.06);backdrop-filter:blur(26px) saturate(2.1) brightness(1.06);
-    border:1px solid rgba(255,255,255,.8);
-    box-shadow:0 18px 38px -14px rgba(14,27,44,.5),0 2px 6px rgba(14,27,44,.1),inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1.5px 0 rgba(255,255,255,.35),inset 0 0 18px rgba(255,255,255,.28)}
-  nav#nav::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-    background:linear-gradient(112deg,rgba(255,255,255,.65) 0%,rgba(255,255,255,.18) 26%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 72%,rgba(255,255,255,.22) 100%)}
-  nav#nav a.on{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.5));box-shadow:0 1px 0 #fff inset,0 3px 10px -3px rgba(14,27,44,.3)}
-}
-:root[data-theme=dark] nav#nav{
-  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(40,48,66,.4) 55%,rgba(24,30,42,.5) 100%);
-  border-color:rgba(255,255,255,.26);
-  box-shadow:0 18px 38px -12px #000,inset 0 1.5px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 18px rgba(255,255,255,.05)}
-:root[data-theme=dark] nav#nav::before{background:linear-gradient(112deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.06) 26%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 74%,rgba(255,255,255,.08) 100%)}
