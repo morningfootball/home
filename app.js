@@ -1170,7 +1170,7 @@
     bounce: n => `Win the very next match you play after a loss${n > 1 ? `, ${n} times` : ''}.`,
     close: n => `Win ${n === 1 ? 'a match' : n + ' matches'} by exactly 1 goal.`,
     duo: n => `Win ${n} matches playing on the same team as the same teammate.`,
-    allround: () => 'Play in goal in at least one match and score in at least one match.',
+    allround: () => 'Play in goal and score at least one goal in the same match.',
     cheese: () => 'Add a profile photo.'
   };
   const LADDER_RULE = {
@@ -1189,7 +1189,7 @@
     bounce: 'Win the very next match you play after a loss.',
     close: 'Win a match by exactly 1 goal.',
     duo: 'Win matches playing on the same team as the same teammate. It counts your best partner.',
-    allround: 'Play in goal and also score in a match.',
+    allround: 'Play in goal and score in the same match.',
     cheese: 'Add a profile photo.'
   };
   const NOBAR = { comeback: 1, loyalty: 1 };

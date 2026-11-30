@@ -76,7 +76,7 @@
           S(3, 'Good Pair', 'Easy'), S(5, 'Partners', 'Easy'), S(8, 'Double Act', 'Easy'),
           S(12, 'Dream Team', 'Medium'), S(18, 'Inseparable', 'Medium'),
           S(25, 'Dynamic Duo', 'Hard'), S(40, 'Legendary Pair', 'Impossible')] },
-        { id: 'allround', name: 'All-rounder', unit: '', hint: 'Play in goal and score in a match.', steps: [
+        { id: 'allround', name: 'All-rounder', unit: '', hint: 'Play in goal and score in the same match.', steps: [
           { n: 1, name: 'All-Rounder', tier: 'Hard', label: 'ALL' }] }
       ]
     }
