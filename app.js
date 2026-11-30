@@ -749,7 +749,7 @@
     const rows = all.slice().sort((a, b) => {
       if (key === 'name') return dir * a.name.localeCompare(b.name);
       if (key === 'form') return 0;
-      return (a[key] - b[key]) * dir || b.goals - a.goals || b.w - a.w || a.name.localeCompare(b.name);
+      return (a[key] - b[key]) * dir || b.pts - a.pts || b.w - a.w || b.goals - a.goals || a.name.localeCompare(b.name);
     });
     const head = cols.map(([k, t, c]) => `<th data-k="${k}" class="${c} ${k === key ? 'sorted' : ''}">${t}${k === key ? (dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
     const body = rows.map((s, i) => `<tr>

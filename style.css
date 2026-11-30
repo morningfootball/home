@@ -292,6 +292,11 @@ td b{font-weight:800}
 @media (max-width:430px){
   td.pl .av{display:none}
 }
+@media (max-width:400px){
+  th,td{padding:11px 4px;font-size:13px}
+  th:first-child,td:first-child{padding-left:10px}
+  td.pl .rk{margin-right:5px}
+}
 @media (max-width:380px){
   .pgrid{grid-template-columns:1fr}
   .hero-stats b{font-size:30px}
