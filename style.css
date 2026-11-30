@@ -524,7 +524,7 @@ button.bitem{display:block;width:100%;background:none;border:0;padding:0;cursor:
 @media(max-width:410px){.pltools .lg{display:none}}
 .pltools #addPlayer{display:inline-block}
 /* admin statistics */
-.stcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}
+.stcards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 16px}
 .stc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:2px}
 .stc span{font-weight:700;font-size:13px;color:var(--muted,#5b6b80)}
 .stc b{font-family:var(--display);font-size:38px;line-height:1;font-weight:800}
@@ -714,3 +714,27 @@ button.bitem{display:block;width:100%;background:none;border:0;padding:0;cursor:
   nav#nav,body.nav-hide nav#nav{transition:none;transform:translate3d(0,0,0);opacity:1}
   body.nav-hide nav#nav{pointer-events:none}
 }
+@media(max-width:560px){.stcards{grid-template-columns:repeat(2,1fr)}}
+
+/* visits by month (statistics): a column chart like visits per day */
+.stbars.mon{justify-content:center;gap:10px;height:150px}
+.stbars.mon i{flex:1;max-width:64px;border-radius:6px 6px 0 0}.stbars.mon i.cur{background:var(--orange)}
+.stmlab{display:flex;justify-content:center;gap:10px;margin-top:6px}
+.stmlab span{flex:1;max-width:64px;text-align:center;font-size:12px;color:var(--muted);line-height:1.25}
+.stmlab b{display:block;color:var(--text);font-size:14px}
+.stsum{margin:14px 0 0;font-size:14px;color:var(--muted)}.stsum b{color:var(--text)}
+.stm-d{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px}
+.stm-d.up{background:#e3f6ea;color:#17703b}.stm-d.down{background:#fde8e6;color:#b3261e}
+:root[data-theme=dark] .stm-d.up{background:#143824;color:#6fdc9a}:root[data-theme=dark] .stm-d.down{background:#3d1b19;color:#ff9d96}
+
+@media(max-width:560px){.stcards{grid-template-columns:repeat(2,1fr)}}
+
+@media(min-width:760px){.stbars.mon i,.stmlab span{max-width:96px}.stbars.mon,.stmlab{gap:16px}}
+/* live now (statistics) */
+.stlive{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r,16px);padding:14px 16px;margin:6px 0 10px}
+.stl-n{display:flex;align-items:center;gap:10px}.stl-n b{font-family:var(--display);font-size:42px;line-height:1}
+.stl-dot{width:12px;height:12px;border-radius:50%;background:#b8c2d0;flex:none}.stl-dot.on{background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:stlp 1.8s infinite}
+@keyframes stlp{70%{box-shadow:0 0 0 10px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+.stl-t{min-width:0}.stl-t strong{display:block}.stl-t small{display:block;color:var(--muted)}
+.stl-w{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.stl-w span{font-size:12.5px;padding:2px 10px;border-radius:99px;background:var(--bg-soft,rgba(120,130,150,.12))}
+@media(prefers-reduced-motion:reduce){.stl-dot.on{animation:none}}

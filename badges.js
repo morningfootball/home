@@ -84,6 +84,8 @@
 
   const weekStart = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const PERFECT_MIN_MATCHES = 3, COMEBACK_GAP = 15;
+  // total: keeps counting up. run: a run that a miss resets. best: your best single game (a finished game cannot be improved). flag: done or not.
+  const KIND = { streak: 'run', perfect: 'run', loyalty: 'run', winstreak: 'run', scorestreak: 'run', bigwin: 'best', cheese: 'flag', allround: 'flag' };
 
   function longestRun(flags) {            // best run of true, and the run that is still going at the end
     let best = 0, cur = 0;
@@ -96,7 +98,8 @@
     const matches = db.matches.slice().sort((a, b) => a.played_on.localeCompare(b.played_on) || a.id - b.id);
     const played = new Set(db.lineups.filter(l => l.player_id === pid).map(l => l.match_id));
     const games = matches.filter(m => played.has(m.id)).length;
-    const streak = longestRun(matches.map(m => played.has(m.id)));
+    const dayIds = {}; matches.forEach(m => { dayIds[m.played_on] = dayIds[m.played_on] || played.has(m.id); if (played.has(m.id)) dayIds[m.played_on] = true; });
+    const streak = longestRun(Object.keys(dayIds).sort().map(d => dayIds[d]));   // match days, not matches: two matches on one day count as one day
     const thisWeek = weekStart(now), weeks = {};
     matches.forEach(m => { const w = weekStart(m.played_on); if (w >= thisWeek) return; (weeks[w] = weeks[w] || []).push(m); });   // finished weeks only
     const flags = Object.keys(weeks).sort().filter(w => weeks[w].length >= PERFECT_MIN_MATCHES).map(w => weeks[w].every(m => played.has(m.id)));
@@ -110,7 +113,7 @@
     const seq = matches.filter(m => played.has(m.id)).map(m => {
       const l = db.lineups.find(x => x.match_id === m.id && x.player_id === pid), sa = +m.score_a || 0, sb = +m.score_b || 0;
       const r = sa === sb ? 'D' : ((sa > sb) === (l.team === 'A') ? 'W' : 'L');
-      return { r, margin: Math.max(sa, sb), scored: +l.goals > 0, gk: !!l.gk };
+      return { r, margin: Math.abs(sa - sb), scored: +l.goals > 0, gk: !!l.gk };
     });
     const mates = {};
     matches.filter(m => played.has(m.id)).forEach((m, i) => {
@@ -125,7 +128,7 @@
       wins: cnt(x => x.r === 'W'), winstreak: longestRun(seq.map(x => x.r === 'W')), bigwin: (() => { const b = Math.max(0, ...seq.filter(x => x.r === 'W').map(x => x.margin)); return { best: b, current: b }; })(),
       scored: cnt(x => x.scored), scorestreak: longestRun(seq.map(x => x.scored)), gk: cnt(x => x.gk), gkwins: cnt(x => x.gk && x.r === 'W'),
       close: cnt(x => x.r === 'W' && x.margin === 1), duo: { best: duoBest, current: duoBest, partner: duoWho },
-      allround: { best: seq.some(x => x.gk) && seq.some(x => x.scored) ? 1 : 0, current: 0 },
+      allround: { best: seq.some(x => x.gk && x.scored) ? 1 : 0, current: 0 },
       cheese: { best: (db.players.find(p => p.id === pid) || {}).photo ? 1 : 0, current: 0 }, bounce: { best: bounce, current: bounce }
     };
     return Object.assign({ games: { best: games, current: games }, streak, perfect, comeback: { best: comebacks, current: comebacks }, loyalty: longestRun(mflags) }, play);
@@ -140,7 +143,8 @@
         const val = v[l.id], seen = {}, steps = l.steps.map(s => { seen[s.tier] = (seen[s.tier] || 0) + 1; return Object.assign({ earned: val.best >= s.n, pips: seen[s.tier] }, s); });
         const earned = steps.filter(s => s.earned), next = steps.find(s => !s.earned) || null;
         total += earned.length;
-        return { id: l.id, name: l.name, unit: l.unit, hint: l.hint || '', best: val.best, current: val.current, steps, earned, top: earned[earned.length - 1] || null, next, toGo: next ? next.n - val.best : 0, partner: val.partner || null };
+        const kind = KIND[l.id] || 'total', progress = kind === 'run' ? val.current : val.best;
+        return { id: l.id, name: l.name, unit: l.unit, hint: l.hint || '', kind, best: val.best, current: val.current, progress, steps, earned, top: earned[earned.length - 1] || null, next, toGo: next && (kind === 'total' || kind === 'run') ? next.n - progress : null, partner: val.partner || null };
       })
     }));
     return { categories, total };

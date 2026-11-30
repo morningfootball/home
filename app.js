@@ -158,6 +158,7 @@
   }
   const num = v => { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; };
 
+
   /* ---------------- Data stores ---------------- */
 
   function sheetsStore() {
@@ -196,6 +197,7 @@
         try { const j = await (await fetch(URL + (URL.includes('?') ? '&' : '?') + 'action=photo&id=' + encodeURIComponent(id))).json(); return j.ok && typeof j.data === 'string' ? j.data : null; } catch (e) { return null; }
       },
       async visitStats() { return await post({ action: 'visitStats' }); },
+      async liveNow() { return await post({ action: 'liveNow' }); },
       track(o) { try { fetch(URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) }).catch(() => { }); } catch (e) { } },
       async setPasscode(v) { await post({ action: 'setPasscode', passcode: v }); },
       async submitMedia(it) { const j = await post({ action: 'submitMedia', kind: it.kind, photoData: it.photoData, url: it.url, caption: it.caption, by: it.by }); return { pending: !!j.pending }; },
@@ -341,6 +343,7 @@
       async deleteMedia(id) { const it = d.media.find(x => x.id === id); if (!it) return; d.trash = d.trash || { matches: [], players: [], media: [] }; d.trash.media.push({ item: it, at: Date.now() }); d.media = d.media.filter(x => x.id !== id); save(); },
       async setMediaHero(id, on) { d.media.find(x => x.id === id).hero = !!on; save(); },
       track() { },
+      async liveNow() { const k = Math.floor(Date.now() / 8000); return { n: 3 + (k % 4), pages: [{ page: '/', n: 1 + (k % 2) }, { page: '/matches', n: 1 }, { page: '/leaderboard', n: 1 + (k % 3 ? 0 : 1) }], devices: { phone: 2 + (k % 3), tablet: 0, desktop: 1 } }; },
       async visitStats() {
         // sample numbers so the page can be previewed
         const R = (i, a, b) => a + ((i * 2654435761 >>> 0) % (b - a + 1)), days = [], t = new Date(todayISO() + 'T00:00:00Z');
@@ -349,12 +352,13 @@
         const pg = [['/', 640, 118, 52], ['/leaderboard', 410, 96, 74], ['/matches', 355, 90, 61], ['/player', 300, 82, 48], ['/players', 210, 70, 39], ['/gallery', 120, 51, 66], ['/badges', 64, 33, 91], ['/match', 38, 14, 58]];
         const ids = d.players.filter(p => p.status !== 'pending').map(p => p.id);
         return {
-          since: days[0].d, days,
+          since: (() => { const dt = new Date(t.getUTCFullYear(), t.getUTCMonth() - 2, 1); return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-01'; })(), days,
           totals: { today: { views: days[29].views, visitors: days[29].visitors, visits: days[29].visits }, week: { views: sum(last(5).map(x => x.views)), visitors: 71, visits: sum(last(5).map(x => x.visits)) }, month: { views: sum(days.map(x => x.views)), visitors: 124, visits: sum(days.map(x => x.visits)) }, all: { views: sum(days.map(x => x.views)), visitors: 124, visits: sum(days.map(x => x.visits)) } },
           pages: pg.map(([page, views, visitors, avgSecs]) => ({ page, views, visitors, avgSecs })),
           players: ids.slice(0, 8).map((id, i) => ({ id, views: 64 - i * 7 })),
           hours: [0, 0, 0, 0, 1, 18, 71, 64, 28, 12, 9, 7, 8, 9, 7, 8, 14, 22, 31, 34, 22, 12, 4, 1],
-          devices: { phone: 790, tablet: 41, desktop: 217 }, visitors: { fresh: 38, returning: 86 }
+          devices: { phone: 790, tablet: 41, desktop: 217 }, visitors: { fresh: 38, returning: 86 },
+          months: [0, 1, 2].map(k => { const dt = new Date(t.getUTCFullYear(), t.getUTCMonth() - (2 - k), 1), f = [.55, .8, 1][k], mt = sum(days.map(x => x.visits)); return { m: dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2), visitors: Math.round(124 * f), visits: Math.round(mt * f), views: Math.round(sum(days.map(x => x.views)) * f), fresh: [61, 34, 38][k] }; })
         };
       },
       async adminData() {
@@ -474,6 +478,7 @@
     const send = o => { if (robot || !LIVE || isAdmin() || lsGet('fc_skip')) return; store.track(Object.assign({ action: 'track', vid, sid: session(), device: dev() }, o)); };
     const spent = () => Math.round(((cur.acc || 0) + (cur.on ? Date.now() - cur.t : 0)) / 1000);
     function flush() { if (!cur) return; const secs = spent(), page = cur.page; cur = null; if (secs >= 2) send({ type: 'time', page, secs }); }
+    setInterval(() => { if (cur && !document.hidden) send({ type: 'ping', page: cur.page }); }, 45000);   // lets the admin see who is on the site right now
     return {
       view(page) { if (cur && cur.page === page) return; flush(); cur = { page, acc: 0, t: Date.now(), on: !document.hidden }; send({ type: 'view', page }); },
       hide() { if (!cur || !cur.on) return; const secs = spent(); cur.acc = 0; cur.on = false; if (secs >= 2) send({ type: 'time', page: cur.page, secs }); },
@@ -551,7 +556,7 @@
   const ADD_BTN = '<a class="btn primary add-match" href="#/match/new">Add match</a>';
   const SHARE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
   const shareBtn = (key, cls) => `<button type="button" class="sharebtn ${cls || ''}" data-share="${key}" aria-label="Share">${SHARE_ICON}<span>Share</span></button>`;
-  let lbShare = null, heroTimer = 0;
+  let lbShare = null, heroTimer = 0, liveTimer = 0;
   const HERO_MS = CFG.HERO_SECONDS ? CFG.HERO_SECONDS * 1000 : 7000;
   const CARD = { w: 1080, h: 1080, ink: '#0E1B2C', soft: '#1C2E47', orange: '#FF6B1A', blue: '#2D5BE3', paper: '#F1F4F8', muted: '#9FB0C6' };
   const DISPLAY = "'Big Shoulders Display','Arial Narrow','Roboto Condensed',Impact,sans-serif", BODY = "'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
@@ -562,6 +567,16 @@
     if (maxW) { while (s.length > 1 && c.measureText(s).width > maxW) s = s.slice(0, -1); if (s !== orig) { s = s.trimEnd(); while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); s += '…'; } }
     c.fillText(s, x, y);
   }
+  // wrap text onto at most maxLines lines inside maxW; returns the y of the next free line
+  function cardWrap(c, s, x, y, font, color, align, maxW, lineH, maxLines) {
+    c.font = font; const words = String(s).split(/\s+/), lines = []; let cur = '';
+    words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, '') + '…'; }
+    lines.forEach((ln, i) => cardText(c, ln, x, y + i * lineH, font, color, align, maxW));
+    return y + lines.length * lineH;
+  }
+  const badgeWhy = (lid, n, short) => { try { const t = BADGE_HOW[lid](n); return short ? t.split('. ')[0].replace(/\.$/, '') + '.' : t; } catch (e) { return ''; } };
   const SITE_URL = (CFG.SITE_URL || (location.protocol.indexOf('http') === 0 ? location.origin + location.pathname : '')).replace(/index\.html$/, '');
   const siteShort = () => SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
   function loadImg(u, cors) {
@@ -663,8 +678,8 @@
         cardText(c, p.name, 350, 440, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
         cardText(c, 'earned a new badge', 350, 496, `600 34px ${BODY}`, CARD.muted, 'left', 660);
         if (bi) c.drawImage(bi, 410, 590, 260, 302);
-        cardText(c, one.s.name, 540, 950, `900 64px ${DISPLAY}`, '#fff', 'center', 900);
-        cardText(c, `${one.l.name}: ${one.s.n} ${one.l.unit}`, 540, 1000, `600 30px ${BODY}`, CARD.muted, 'center', 900);
+        cardText(c, one.s.name, 540, 934, `900 60px ${DISPLAY}`, '#fff', 'center', 900);
+        cardWrap(c, badgeWhy(one.l.id, one.s.n), 540, 982, `600 28px ${BODY}`, CARD.muted, 'center', 880, 36, 2);
         name = 'badge-' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       } else {
         const shown = list.slice(0, 6), imgs = await Promise.all(shown.map(w => loadBadgeImg(w.l, w.s)));
@@ -674,7 +689,7 @@
           if (imgs[i]) c.drawImage(imgs[i], x + 90, y + 20, 120, 139);
           cardText(c, pname(w.pid), x + 150, y + 205, `700 34px ${BODY}`, '#fff', 'center', 270);
           cardText(c, w.s.name, x + 150, y + 250, `600 28px ${BODY}`, CARD.orange, 'center', 270);
-          cardText(c, w.l.name, x + 150, y + 291, `500 24px ${BODY}`, CARD.muted, 'center', 270);
+          cardWrap(c, badgeWhy(w.l.id, w.s.n, true), x + 150, y + 280, `500 21px ${BODY}`, CARD.muted, 'center', 272, 25, 2);
         });
         if (list.length > 6) cardText(c, `+${list.length - 6} more`, 70, 1010, `700 30px ${BODY}`, CARD.muted);
         name = 'new-badges-' + m0.played_on;
@@ -1089,11 +1104,22 @@
   }
   // only the next goal in each ladder, and how far away it is
   const HIDE_NEXT = { comeback: 1, loyalty: 1 };   // these only show once earned
+  // how far a player is from the next step, in words that are true for the kind of badge
+  function badgeProgress(l, step) {
+    const n = step.n, u = l.unit || '';
+    if (l.kind === 'best') return { text: l.best > 0 ? `Your best is ${l.best} ${u}. Win a match by ${n} or more ${u} to earn it.` : `Win a match by ${n} or more ${u}.`, pct: Math.min(100, Math.round(l.best / n * 100)), bar: l.best > 0 };
+    if (l.kind === 'run') return { text: l.current > 0 ? `On ${l.current} ${u} now, ${n - l.current} more to go. Your best run is ${l.best}.` : `No run going right now (your best was ${l.best}). You need ${n} ${u}.`, pct: Math.min(100, Math.round(l.current / n * 100)), bar: l.current > 0 };
+    return { text: `${n - l.best} to go (${l.name.toLowerCase()}: ${l.best} of ${n})`, pct: Math.min(100, Math.round(l.best / n * 100)), bar: l.best > 0 };
+  }
   function badgeNext(res) {
     const rows = [];
-    res.categories.forEach(c => c.ladders.forEach(l => { if (l.next && l.best > 0 && !HIDE_NEXT[l.id]) rows.push(`<div class="nextb"><div class="bart">${Badges.svg(l.id, l.next, { earned: false, pips: l.next.pips })}</div>
-      <div class="nb-t"><b>${esc(l.next.name)}</b><span class="muted">${l.toGo} to go (${esc(l.name.toLowerCase())}: ${l.best} of ${l.next.n})</span>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${l.next.n}" aria-valuenow="${l.best}"><i style="width:${Math.min(100, Math.round(l.best / l.next.n * 100))}%"></i></div></div></div>`); }));
+    res.categories.forEach(c => c.ladders.forEach(l => {
+      if (!l.next || l.kind === 'flag' || l.best <= 0 || HIDE_NEXT[l.id]) return;
+      const pr = badgeProgress(l, l.next);
+      rows.push(`<div class="nextb"><div class="bart">${Badges.svg(l.id, l.next, { earned: false, pips: l.next.pips })}</div>
+      <div class="nb-t"><b>${esc(l.next.name)}</b><span class="muted">${esc(pr.text)}</span>
+      ${pr.bar ? `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr.pct}"><i style="width:${pr.pct}%"></i></div>` : ''}</div></div>`);
+    }));
     return rows.length ? `<h2>Next badges</h2><div class="nextlist">${rows.join('')}</div>` : '';
   }
 
@@ -1136,7 +1162,7 @@
     loyalty: n => `Play at least one match in ${n} months in a row. Months with no matches do not break your run.`,
     wins: n => `Win ${n} ${n === 1 ? 'match' : 'matches'}.`,
     winstreak: n => `Win ${n} matches in a row. Only matches you played count, and a draw or a loss ends the run.`,
-    bigwin: n => `Win a match by ${n} or more.`,
+    bigwin: n => `Win a match by ${n} or more goals.`,
     scored: n => `Score in ${n} ${n === 1 ? 'match' : 'matches'}.`,
     scorestreak: n => `Score in ${n} matches in a row. Only matches you played count.`,
     gk: n => `Play in goal in ${n} ${n === 1 ? 'match' : 'matches'}.`,
@@ -1176,7 +1202,8 @@
     const lad = res && res.categories.flatMap(c => c.ladders).find(x => x.id === lid);
     const earned = !!(lad && lad.best >= n);
     const duoNote = lid === 'duo' && lad && lad.partner ? `<p class="muted" style="margin:8px 0 0">Best partner so far: <b>${esc(pname(lad.partner))}</b>, ${lad.best} ${lad.best === 1 ? 'win' : 'wins'} together.</p>` : '';
-    const bar = lad && !earned && !NOBAR[lid] && lad.best > 0 ? `<div class="bar"><i style="width:${Math.min(100, Math.round(lad.best / n * 100))}%"></i></div><p class="muted" style="margin:6px 0 0">${lad.best} of ${n} so far</p>` : '';
+    const pr = lad && !earned && !NOBAR[lid] && lad.kind !== 'flag' ? badgeProgress(lad, { n }) : null;
+    const bar = pr && pr.bar ? `<div class="bar"><i style="width:${pr.pct}%"></i></div><p class="muted" style="margin:6px 0 0">${esc(pr.text)}</p>` : '';
     const m = $('#modal'), close = () => (m.hidden = true);
     $('#modalCard').innerHTML = `<div class="bpop"><div class="bart big ${earned ? '' : 'lk'}">${Badges.svg(lid, f.s, { earned: true, pips: f.pips })}</div>
       <h3>${esc(f.s.name)}</h3><p class="btier">${earned ? 'Earned' : res ? 'Not earned yet' : 'Locked'}</p>
@@ -1509,10 +1536,18 @@
     const vt = Math.max(1, s.visitors.fresh + s.visitors.returning);
     const ret = `<div class="stsplit"><i class="a" style="width:${Math.round(s.visitors.returning / vt * 100)}%"></i><i class="c" style="width:${100 - Math.round(s.visitors.returning / vt * 100)}%"></i></div>
       <div class="stkey"><span><i class="a"></i>Came back ${s.visitors.returning}</span><span><i class="c"></i>New ${s.visitors.fresh}</span></div>`;
+    const MS = s.months || [], maxM = Math.max(1, ...MS.map(x => x.visits)), mLabel = m => new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const mShort = m => new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }), cur = MS[MS.length - 1], prevM = MS[MS.length - 2];
+    const dlt = cur && prevM && prevM.visits ? Math.round((cur.visits - prevM.visits) / prevM.visits * 100) : null;
+    const monthly = MS.length ? `<div class="stbars mon" role="img" aria-label="Visits per month">${MS.map((x, k) => `<i class="${k === MS.length - 1 ? 'cur' : ''}" style="height:${Math.max(3, Math.round(x.visits / maxM * 100))}%" data-tip="${mLabel(x.m)}: ${x.visits} ${x.visits === 1 ? 'visit' : 'visits'} by ${x.visitors} ${x.visitors === 1 ? 'person' : 'people'} (${x.fresh} new), ${x.views} views"></i>`).join('')}</div>
+      <div class="stmlab">${MS.map(x => `<span><b>${x.visits}</b>${mShort(x.m)}${MS.length > 12 || MS[0].m.slice(0, 4) !== MS[MS.length - 1].m.slice(0, 4) ? ' ' + x.m.slice(2, 4) : ''}</span>`).join('')}</div>
+      <p class="stsum"><b>${mLabel(cur.m)}</b> so far: ${cur.visits} ${cur.visits === 1 ? 'visit' : 'visits'} by ${cur.visitors} ${cur.visitors === 1 ? 'person' : 'people'} (${cur.fresh} new), ${cur.views} page ${cur.views === 1 ? 'view' : 'views'}${dlt === null ? '' : `. <span class="stm-d ${dlt >= 0 ? 'up' : 'down'}">${dlt >= 0 ? '+' : ''}${dlt}%</span> on ${mLabel(prevM.m)}`}.</p>` : '';
     $('#app').innerHTML = page(`${ph('Site statistics', 'Anonymous visits to this site')}
       ${none ? '<p class="empty">No visits have been counted yet. Counting starts once the updated Apps Script is deployed and people open the site.</p>' : `
-      <div class="stcards">${card('Today', 'today')}${card('This week', 'week')}${card('This month', 'month')}</div>
+      <section class="stlive" id="stLive" aria-live="polite"></section>
+      <div class="stcards">${card('Today', 'today')}${card('This week', 'week')}${card('This month', 'month')}${card('All time', 'all')}</div>
       <section class="stbox"><h3>Visits per day</h3><p class="muted">Last 30 days. A visit starts each time someone opens the site, and again after 30 quiet minutes, so one person can count several times a day.</p>${chart}</section>
+      ${monthly ? `<section class="stbox"><h3>Visits by month</h3><p class="muted">Counted from ${s.since ? mLabel(s.since.slice(0, 7)) : 'this month'}. Tap a bar for the details. A person is counted once per month; new means their first month on the site.</p>${monthly}</section>` : ''}
       <div class="stgrid">
         <section class="stbox"><h3>Most visited pages</h3><p class="muted">Page views, last 30 days.</p>${mostVisited}</section>
         <section class="stbox"><h3>Where people stay longest</h3><p class="muted">Average time per visit, last 30 days.</p>${longest || '<p class="muted">Not enough data yet.</p>'}</section>
@@ -1523,6 +1558,17 @@
       </div>`}
       <p class="legend" style="margin-top:20px">Counting since ${s.since ? shortDate(s.since) : 'now'}. Everything is anonymous: a random id stored in the browser, no names and no IP addresses. Browsers where an admin has logged in are not counted${lsGet('fc_skip') ? ' (this one is excluded. <a href="#" id="cntMe">Count this browser again</a>)' : ''}.</p>`);
     bindBars();
+    // live now: shows who is on the site, refreshed every few seconds while this page is open
+    const paintLive = l => {
+      const el = $('#stLive'); if (!el || !l) return;
+      const where = (l.pages || []).map(x => `<span>${esc(PAGE_NAMES[x.page] || x.page)} <b>${x.n}</b></span>`).join(''), dv = l.devices || {};
+      const devs = [['phone', 'on phones'], ['tablet', 'on tablets'], ['desktop', 'on computers']].filter(([k]) => dv[k]).map(([k, t]) => `${dv[k]} ${t}`).join(', ');
+      el.innerHTML = `<div class="stl-n"><i class="stl-dot${l.n ? ' on' : ''}"></i><b>${l.n}</b></div><div class="stl-t"><strong>${l.n === 1 ? 'person' : 'people'} on the site now</strong><small>${l.n ? (devs || '') : 'Seen in the last 5 minutes. Your own visits are not counted.'}</small>${where ? `<div class="stl-w">${where}</div>` : ''}</div>`;
+    };
+    paintLive(s.live || { n: 0, pages: [], devices: {} });
+    if (!s.live) store.liveNow().then(paintLive).catch(() => { });
+    clearInterval(liveTimer);
+    liveTimer = setInterval(() => { if (location.hash.replace(/^#/, '') !== '/admin') return clearInterval(liveTimer); if (!document.hidden) store.liveNow().then(paintLive).catch(() => { }); }, 10000);
     const cm = $('#cntMe'); if (cm) cm.onclick = e => { e.preventDefault(); lsSet('fc_skip', ''); toast('This browser will be counted again once you log out'); viewStats(); };
   }
 
@@ -1559,10 +1605,11 @@
     m.onclick = e => { if (e.target === m) close(); };
   }
 
+
   /* ---------------- Router ---------------- */
 
   function route() {
-    clearInterval(heroTimer);
+    clearInterval(heroTimer); clearInterval(liveTimer);
     document.body.classList.toggle('has-today', hasToday());
     updateBadge();
     const h = location.hash.replace(/^#/, '') || '/';
@@ -1643,6 +1690,7 @@
       $('#app').innerHTML = `<div class="wrap page"><p class="empty"><b>The data could not be loaded.</b><br>${esc(e.message || '')}<br>If you just set this up, check SCRIPT_URL in config.js and that the Apps Script is deployed with access set to Anyone.</p></div>`;
     }
     window.addEventListener('hashchange', route);
+    // on a phone the bottom tabs slide away while scrolling down and come back when scrolling up
     // the bar follows the scroll: it slides down as you scroll down and back up as you scroll up, then settles open or shut
     { const nav = document.getElementById('nav'), B = document.body; let ly = window.scrollY, off = 0, idle = 0, tick = false;
       const H = () => (nav ? nav.offsetHeight : 60) + 30;
