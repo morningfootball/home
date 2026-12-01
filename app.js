@@ -1099,7 +1099,7 @@
     return `<section class="bearned" aria-label="Badges earned">${tops.map(({ l, s }) => `<button class="bitem on" data-bd="${l.id}:${s.n}:${pid}" title="${esc(l.name)}: ${s.n} ${esc(l.unit)}"><div class="bart">${Badges.svg(l.id, s, { earned: true, pips: s.pips })}</div><span>${esc(s.name)}</span></button>`).join('')}${link}</section>`;
   }
   // only the next goal in each ladder, and how far away it is
-  const HIDE_NEXT = { comeback: 1, loyalty: 1 };   // these only show once earned
+  const HIDE_NEXT = { comeback: 1, loyalty: 1, bigwin: 1 };   // these only show once earned (they depend on the match result, not on effort)
   // how far a player is from the next step, in words that are true for the kind of badge
   function badgeProgress(l, step) {
     const n = step.n, u = l.unit || '';
