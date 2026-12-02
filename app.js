@@ -492,7 +492,7 @@
   let user = null;
   let pending = [], pendingM = [], pendingMed = [], pendingCh = [], matchPass = '', trash = { matches: [], players: [], media: [], days: 30 };
   const isAdmin = () => !!user;
-  const ui = { period: 'all', minG: 0, sort: { key: 'w', dir: -1 } };
+  const ui = { period: 'all', minG: 0, sort: { key: 'pts', dir: -1 } };
   let F = null; // match form state
 
   /* ---------------- Helpers ---------------- */
@@ -749,12 +749,15 @@
       if (key === 'form') return 0;
       return (a[key] - b[key]) * dir || b.pts - a.pts || b.w - a.w || b.goals - a.goals || a.name.localeCompare(b.name);
     });
+    // the rank follows points (then wins, then goals) and does not move when the table is sorted another way; equal on all three share a rank
+    const byPts = all.slice().sort((a, b) => b.pts - a.pts || b.w - a.w || b.goals - a.goals || a.name.localeCompare(b.name)), rankOf = {};
+    byPts.forEach((s, i) => { const q = byPts[i - 1]; rankOf[s.id] = q && q.pts === s.pts && q.w === s.w && q.goals === s.goals ? rankOf[q.id] : i + 1; });
     const head = cols.map(([k, t, c]) => `<th data-k="${k}" class="${c} ${k === key ? 'sorted' : ''}">${t}${k === key ? (dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
     const body = rows.map((s, i) => `<tr>
-      <td class="pl"><span class="rk r${i < 3 ? i + 1 : 0}">${i + 1}</span>${avatarById(s.id, 30)}<a class="pname" href="#/player/${s.id}">${esc(s.name)}</a></td>
+      <td class="pl"><span class="rk r${rankOf[s.id] <= 3 ? rankOf[s.id] : 0}">${rankOf[s.id]}</span>${avatarById(s.id, 30)}<a class="pname" href="#/player/${s.id}">${esc(s.name)}</a></td>
       <td>${s.p}</td><td>${s.w}</td><td class="hs">${s.d}</td><td class="hs">${s.l}</td><td>${s.winPct.toFixed(0)}%</td>
       <td>${s.goals}</td><td><b>${s.pts}</b></td><td class="hs">${dots(s.form)}</td></tr>`).join('');
-    lbShare = { label: ({ all: 'All time', week: 'This week', month: 'This month' })[ui.period], rows: rows.slice(0, 8) };
+    lbShare = { label: ({ all: 'All time', week: 'This week', month: 'This month' })[ui.period], rows: byPts.slice(0, 8) };
     const periods = [['all', 'All time'], ['week', 'This week'], ['month', 'This month']];
     $('#app').innerHTML = page(`${ph('Leaderboard', `${db.matches.length} matches, ${db.players.length} players`, shareBtn('lb'))}
       <div class="row" style="margin-bottom:16px">
