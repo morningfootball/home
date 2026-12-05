@@ -140,7 +140,7 @@
   const lsGet = k => { try { const v = localStorage.getItem(k); if (v != null) return v; } catch (e) { } return mem[k] || ''; };
   const lsSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) { } };
   const isMember = () => !!lsGet('fc_member');
-  const canEditMatch = m => isAdmin() || (isMember() && m.played_on === todayISO());
+  const canEditMatch = m => isAdmin() || m.played_on === todayISO();   // the match passcode is asked for when saving
   function askMemberCode() {
     return new Promise(res => {
       const m = $('#modal');
@@ -1344,7 +1344,7 @@
   const teamHasGk = t => F.lineup.concat(F.guests || []).some(x => x.team === t && x.gk);
 
   function viewMatchForm() {
-    if (F.id && !isAdmin() && !(isMember() && (db.matches.find(x => x.id === F.id) || {}).played_on === todayISO())) { $('#app').innerHTML = page(`<a class="back" href="#/matches">${CHEV}Matches</a>${ph('Admins only', 'Only an admin can edit this match. Use the Admin login button at the top of the page.')}`); return; }
+    if (F.id && !isAdmin() && (db.matches.find(x => x.id === F.id) || {}).played_on !== todayISO()) { $('#app').innerHTML = page(`<a class="back" href="#/matches">${CHEV}Matches</a>${ph('Admins only', 'Only today’s match can be edited with the match passcode. For older matches, ask an admin.')}`); return; }
     if (!F.id && !F.earlier && hasToday()) {
       const t = db.matches.find(m => m.played_on === todayISO());
       $('#app').innerHTML = page(`<a class="back" href="#/matches">${CHEV}Matches</a>${ph("Today's match is already added", 'Only one match can be recorded per day. You can still correct today’s match.')}
