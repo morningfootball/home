@@ -405,13 +405,12 @@
         const ex = id ? d.matches.find(x => x.id === id) : null;
         let status = 'approved';
         if (!admin) {
-          if (!d.players.some(p => p.status !== 'pending' && p.name === m.by)) throw new Error('Please choose your name from the players list');
           if (m.played_on > today) throw new Error("The date can't be in the future");
           if (id) { if (!ex || ex.played_on !== today || m.played_on !== today || ex.status === 'pending') throw new Error('Only an admin can edit this match'); }
           else if (m.played_on !== today) status = 'pending';
         } else if (ex && ex.status === 'pending') status = 'pending';
         if (d.matches.some(x => x.played_on === m.played_on && x.id !== id)) throw new Error('A match for that date already exists or is waiting for approval');
-        const by = admin ? 'Admin' : 'Guest: ' + String(m.by).trim();
+        const by = admin ? 'Admin' : 'Guest';
         if (id) {
           Object.assign(ex, { played_on: m.played_on, score_a: m.score_a, score_b: m.score_b, notes: m.notes || null, added_by: by });
           d.lineups = d.lineups.filter(l => l.match_id !== id);
@@ -1334,7 +1333,7 @@
 
   /* ---------------- Match form ---------------- */
 
-  function newForm() { return { id: null, by: lsGet('fc_by'), played_on: todayISO(), result: 'D', margin: 1, notes: '', lineup: [], guests: [] }; }
+  function newForm() { return { id: null, by: '', played_on: todayISO(), result: 'D', margin: 1, notes: '', lineup: [], guests: [] }; }
   function formFromMatch(m) {
     return {
       id: m.id, played_on: m.played_on, result: m.score_a > m.score_b ? 'A' : m.score_b > m.score_a ? 'B' : 'D', margin: Math.max(m.score_a, m.score_b, 1), notes: m.notes || '',
@@ -1374,8 +1373,7 @@
     const ms = F.id ? [] : missingDays(10, 0);
     $('#app').innerHTML = page(`<a class="back" href="#/matches">${CHEV}Matches</a>${ph(F.id ? 'Edit match' : 'Add match', 'Pick who played on each team, choose who won, and tick anyone who scored.')}
       ${ms.length ? `<div class="chips"><span class="muted">Days with no match</span>${ms.map(d => `<button class="ghost small" data-day="${d}">${d === todayISO() ? 'Today' : fmtDate(d).replace(/, \d{4}$/, '')}</button>`).join('')}</div>` : ''}
-      <div class="row" style="margin-bottom:18px;align-items:flex-end">${isAdmin() ? '' : `<div style="flex:1;min-width:180px"><label for="f-by">Your name</label>${nameSelect('f-by', F.by || '')}</div>`}
-        <div><label for="f-date">Date</label><input type="date" id="f-date" ${isAdmin() ? '' : `min="${isoShift(30)}"`} ${F.id && !isAdmin() ? 'disabled' : ''} max="${todayISO()}" value="${F.played_on}"></div>
+      <div class="row" style="margin-bottom:18px;align-items:flex-end">        <div><label for="f-date">Date</label><input type="date" id="f-date" ${isAdmin() ? '' : `min="${isoShift(30)}"`} ${F.id && !isAdmin() ? 'disabled' : ''} max="${todayISO()}" value="${F.played_on}"></div>
         <div style="flex:1;min-width:200px"><label for="f-notes">Notes (optional)</label><input id="f-notes" style="width:100%" value="${esc(F.notes)}" maxlength="200"></div></div>
       <p class="legend" id="f-note" style="margin:0 0 14px" ${isAdmin() || F.id || F.played_on >= todayISO() ? 'hidden' : ''}>This match is for an earlier day, so an admin checks it before it appears on the site.</p>
       <section class="resbox"><label>Result</label>
@@ -1391,7 +1389,6 @@
     $('#f-date').oninput = e => { F.played_on = e.target.value; syncNote(); };
     document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { F.played_on = b.dataset.day; $('#f-date').value = F.played_on; syncNote(); });
     $('#f-notes').oninput = e => (F.notes = e.target.value);
-    if ($('#f-by')) $('#f-by').oninput = e => (F.by = e.target.value);
     ['A', 'B'].forEach(t => {
       const addNew = () => {
         const inp = document.querySelector(`[data-newname="${t}"]`); const name = inp.value.trim(); if (!name) return;
@@ -1428,14 +1425,13 @@
       const g = F.guests[+b.dataset.sug], name = String(g.name || '').trim();
       if (!name) return toast('Type the guest’s name first', true);
       if (db.players.concat(pending).some(p => p.name.toLowerCase() === name.toLowerCase())) return toast(`${name} is already on the player list or waiting for approval`, true);
-      if (!isAdmin() && !String(F.by || '').trim()) return toast('Choose your name at the top first', true);
       run(async () => {
         if (isAdmin()) {
           const p = await store.addPlayer(name); db.players.push(p);
           F.lineup.push({ player_id: p.id, team: g.team, goals: g.goals, assists: g.assists }); F.guests.splice(+b.dataset.sug, 1);
           viewMatchForm();
         } else {
-          await store.submitPlayer(name, { by: String(F.by).trim() }); g.suggested = true; viewMatchForm();
+          await store.submitPlayer(name, {}); g.suggested = true; viewMatchForm();
         }
       }, isAdmin() ? `${name} added to the player list` : 'Sent. An admin will approve them, then their games count in the stats.');
     });
@@ -1445,7 +1441,6 @@
     });
     $('#save').onclick = () => {
       const sv = $('#save');
-      if (!isAdmin() && !String(F.by || '').trim()) return toast('Enter your name so we know who added this match', true);
       if (!F.played_on) return toast('Pick a date', true);
       if (F.played_on > todayISO()) return toast("The date can't be in the future", true);
       if (db.matches.concat(pendingM).some(m => m.played_on === F.played_on && m.id !== F.id)) return toast(`A match for ${fmtDate(F.played_on)} is already added or waiting for approval.`, true);
@@ -1454,8 +1449,7 @@
       F.guests.forEach(g => { g.name = String(g.name || '').trim() || 'Guest'; });
       sv.disabled = true; sv.textContent = 'Saving…';
       run(async () => {
-        const res = await store.saveMatch({ id: F.id, played_on: F.played_on, score_a: F.result === 'A' ? F.margin : 0, score_b: F.result === 'B' ? F.margin : 0, notes: F.notes.trim(), lineup: F.lineup, guests: F.guests, by: String(F.by || '').trim() });
-        if (!isAdmin()) lsSet('fc_by', String(F.by || '').trim());
+        const res = await store.saveMatch({ id: F.id, played_on: F.played_on, score_a: F.result === 'A' ? F.margin : 0, score_b: F.result === 'B' ? F.margin : 0, notes: F.notes.trim(), lineup: F.lineup, guests: F.guests, by: '' });
         await reload(); F = null; location.hash = '#/matches';
         toast(res && res.pending ? 'Thanks! An admin will check this match before it appears on the site.' : 'Match saved');
       }).then(() => { sv.disabled = false; sv.textContent = F && F.id ? 'Save changes' : 'Save match'; });
