@@ -618,7 +618,7 @@ button.bitem{display:block;width:100%;background:none;border:0;padding:0;cursor:
 :root[data-theme=dark] .themebtn .moon{display:none}
 @media(max-width:720px){body.is-admin #siteName{display:none}}
 .kk svg{color:var(--text)}
-.kkg{stroke:var(--line-strong)}
+
 :root[data-theme=dark]{
   color-scheme:dark;
   --paper:#0A111D; --card:#131D30; --ink:#22375A; --ink-soft:#2C4670; --text:#E8EEF7; --muted:#9DAEC6; --line:#24344D; --line-strong:#36496A;
