@@ -612,13 +612,14 @@
     c.fillStyle = CARD.orange; c.fillRect(0, 0, 18, H);
     cardText(c, (CFG.SITE_NAME || 'Football Community'), 70, 80, `700 34px ${BODY}`, '#fff', 'left', 940);
     cardText(c, CFG.SHARE_INFO || '6:00 AM, Diego Sports Academy', 70, 124, `600 28px ${BODY}`, CARD.orange, 'left', 940);
-    cardText(c, title, 70, 224, `900 104px ${DISPLAY}`, '#fff', 'left', 940);
+    let ts = 104; c.font = `900 ${ts}px ${DISPLAY}`; while (ts > 56 && c.measureText(title).width > 940) { ts -= 4; c.font = `900 ${ts}px ${DISPLAY}`; }   // long titles shrink to fit
+    cardText(c, title, 70, 224, `900 ${ts}px ${DISPLAY}`, '#fff', 'left', 940);
     if (sub) cardText(c, sub, 70, 266, `500 34px ${BODY}`, CARD.muted, 'left', 940);
     if (siteShort()) cardText(c, siteShort(), 70, H - 40, `600 28px ${BODY}`, CARD.muted, 'left', 940);
   }
   async function renderCard(kind, id) {
     try { await Promise.all([document.fonts.load(`900 40px 'Big Shoulders Display'`), document.fonts.load(`600 30px 'Figtree'`)]); } catch (e) {}
-    const cv = document.createElement('canvas'); cv.width = CARD.w; cv.height = kind === 'p' ? 1130 : CARD.h; const c = cv.getContext('2d');
+    const cv = document.createElement('canvas'); cv.width = CARD.w; cv.height = (kind === 'p' || kind === 'potm') ? 1130 : CARD.h; const c = cv.getContext('2d');
     let name = 'share';
     if (kind === 'lb') {
       const rows = (lbShare && lbShare.rows) || [];
@@ -661,6 +662,26 @@
         if (more > 0) cardText(c, `+${more} more`, 350 + hb.length * 84 + 8, 534, `700 28px ${BODY}`, CARD.muted);
       }
       name = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    } else if (kind === 'potm') {
+      const info = Stats.playerOfMonth(db, String(id)); if (!info) return null;
+      const w = info.winners[0], p = db.players.find(x => x.id === w.id) || { name: w.name, photo: '' };
+      cardFrame(c, 'Player of the month', monthLabel(info.key));
+      const img = await loadPhoto(p), cx = 200, cy = 400, r = 110;
+      c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.closePath(); c.clip();
+      if (img) { const m = Math.min(img.width, img.height); c.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, cx - r, cy - r, 2 * r, 2 * r); }
+      else { c.fillStyle = CARD.soft; c.fillRect(cx - r, cy - r, 2 * r, 2 * r); cardText(c, (p.name || '?').trim()[0].toUpperCase(), cx, cy + 36, `800 110px ${BODY}`, '#fff', 'center'); }
+      c.restore(); c.beginPath(); c.arc(cx, cy, r + 5, 0, 7); c.lineWidth = 10; c.strokeStyle = CARD.orange; c.stroke();
+      cardText(c, potmNames(info), 350, 392, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
+      cardText(c, info.winners.length > 1 ? 'Shared award' : info.final ? 'Winner' : 'Leading now', 350, 450, `600 34px ${BODY}`, CARD.orange, 'left', 660);
+      const tiles = [[w.pts, 'Points'], [w.w, 'Wins'], [w.d, 'Draws'], [w.l, 'Losses'], [w.p, 'Games'], [w.goals, 'Scored in']];
+      tiles.forEach(([v, k], i) => {
+        const x = 70 + (i % 3) * 320, y = 590 + Math.floor(i / 3) * 180;
+        cardRR(c, x, y, 300, 160, 20); c.fillStyle = CARD.soft; c.fill();
+        cardText(c, v, x + 26, y + 96, `900 86px ${DISPLAY}`, '#fff'); cardText(c, k, x + 26, y + 137, `600 28px ${BODY}`, CARD.muted);
+      });
+      const nx = info.ranked.filter(x => info.winners.indexOf(x) < 0).slice(0, 2);
+      if (nx.length) cardText(c, 'Next: ' + nx.map(x => `${x.name} (${x.pts})`).join(', '), 70, 1015, `600 30px ${BODY}`, CARD.muted, 'left', 940);
+      name = 'player-of-the-month-' + info.key;
     } else if (kind === 'nb') {
       const m0 = db.matches[0], all = newWinners(); if (!m0 || !all.length) return null;
       let list = all, one = null;
@@ -776,6 +797,52 @@
     });
   }
 
+  // ---- Player of the month ----
+  const monthLabel = key => new Date(key + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const potmNames = info => { const n = info.winners.map(w => w.name); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0]; };
+  // Shown on the home page: the big winner card for the first 7 days of a new month, and a small "leading now" line from the 20th.
+  function potmWinnerCard() {
+    const now = new Date(); if (now.getDate() > 7) return null;
+    const r = Stats.playerOfMonth(db, Stats.monthKeyOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
+    return r && r.final ? r : null;
+  }
+  function potmLine() {
+    const now = new Date(), cur = now.getDate() >= 20 ? Stats.playerOfMonth(db, Stats.monthKeyOf(now)) : null;
+    const any = Stats.monthKeys(db).some(k => { const r = Stats.playerOfMonth(db, k); return r && r.final; });
+    if (cur) { const w = cur.winners[0]; return `<p class="potm-line"><b>Player of the month</b>, leading now: <a href="#/player/${w.id}">${esc(potmNames(cur))}</a> (${w.pts} pts). <a href="#/hall">All winners</a></p>`; }
+    return any ? `<p class="potm-line"><b>Player of the month</b> <a href="#/hall">See all winners</a></p>` : '';
+  }
+  const potmRule = info => `Most points in the month: 3 for a win, 1 for a draw. A player needs ${info.minG} or more of the month's ${info.matches} matches to qualify.`;
+  function potmHtml(info) {
+    if (!info) return '';
+    const w = info.winners[0], more = info.winners.length > 1, next = info.ranked.filter(x => info.winners.indexOf(x) < 0).slice(0, 2);
+    return `<section class="potm" aria-label="Player of the month">
+      <div class="potm-top"><span class="potm-title">Player of the month</span><span class="potm-per">${monthLabel(info.key)}</span><span class="potm-st${info.final ? ' fin' : ''}">${info.final ? 'Winner' : 'Leading now'}</span></div>
+      <a class="potm-main" href="#/player/${w.id}">${avatarById(w.id, 84)}
+        <div class="potm-who"><div class="potm-name">${esc(potmNames(info))}</div>
+          <div class="potm-sub">${w.p} games, ${w.w} won, ${w.d} drawn, ${w.l} lost${w.goals ? `, ${w.goals} scored in` : ''}</div></div>
+        <div class="potm-num"><b>${w.pts}</b><span>points</span></div></a>
+      ${more ? `<div class="potm-tie">Level on points, wins, goals and games, so the award is shared.</div>` : ''}
+      ${next.length ? `<div class="potm-next"><b>Next</b> ${next.map(x => `${esc(x.name)} (${x.pts})`).join(', ')}</div>` : ''}
+      <div class="potm-foot"><a href="#/hall">All winners</a>${shareBtn('potm:' + info.key, 'light small')}</div>
+    </section>`;
+  }
+  function viewHall() {
+    const keys = Stats.monthKeys(db), rows = keys.map(k => Stats.playerOfMonth(db, k)).filter(Boolean);
+    const cur = rows.find(r => !r.final), done = rows.filter(r => r.final);
+    const tally = {}; done.forEach(r => r.winners.forEach(w => { tally[w.id] = (tally[w.id] || 0) + 1; }));
+    const most = Object.keys(tally).map(id => ({ id: +id, n: tally[id] })).sort((a, b) => b.n - a.n).slice(0, 3);
+    const row = r => { const w = r.winners[0], nx = r.ranked.filter(x => r.winners.indexOf(x) < 0).slice(0, 2);
+      return `<div class="hrow"><div class="hmonth">${monthLabel(r.key)}${r.final ? '' : '<span class="potm-st">Leading now</span>'}</div>
+        <a class="hwin" href="#/player/${w.id}">${avatarById(w.id, 52)}<div class="hwho"><b>${esc(potmNames(r))}</b><span class="muted">${w.pts} points, ${w.w} won in ${w.p} games${r.winners.length > 1 ? ', shared' : ''}</span></div></a>
+        ${nx.length ? `<div class="hnext muted">Next: ${nx.map(x => `${esc(x.name)} (${x.pts})`).join(', ')}</div>` : ''}
+        ${shareBtn('potm:' + r.key, 'small')}</div>`; };
+    $('#app').innerHTML = page(`<a class="back" href="#/">${CHEV}Home</a>${ph('Player of the month', 'Most points in a calendar month: 3 for a win, 1 for a draw. Played at least 40% of the month\u2019s matches, and at least 3 games.')}
+      ${most.length ? `<div class="hmost">${most.map(m => `<a href="#/player/${m.id}">${avatarById(m.id, 32)}<b>${esc((db.players.find(p => p.id === m.id) || {}).name || '')}</b><span>${m.n} ${m.n === 1 ? 'award' : 'awards'}</span></a>`).join('')}</div>` : ''}
+      ${cur ? `<h2 class="hh">This month</h2><div class="hlist">${row(cur)}</div>` : ''}
+      ${done.length ? `<h2 class="hh">Winners</h2><div class="hlist">${done.map(row).join('')}</div>` : `<p class="empty">${cur ? 'The first winner is decided when this month ends.' : 'No winner yet. A month needs at least 3 matches.'}</p>`}
+      <p class="legend">The award is decided on the last day of each month. If players are level on points, the most wins decide it, then goals, then games played.</p>`);
+  }
   function viewLanding() {
     const mo = Stats.computeStats(db, 'month').filter(s => s.p > 0);
     const monthGames0 = db.matches.filter(m => Stats.inPeriod(m.played_on, 'month', new Date())).length;
@@ -828,6 +895,7 @@
       </div></section>
       <div class="wrap page" style="padding-top:0">
         ${highlights ? `<div class="hls" id="hls">${highlights}</div><div class="hdots" id="hdots" aria-hidden="true"></div>` : ''}
+        ${potmHtml(potmWinnerCard())}
         <div class="home2"><div class="ha">
         <div class="head-row"><h2>Last match</h2><span class="spacer"></span><a href="#/matches">All matches</a></div>
         ${db.matches[0] ? matchCard(db.matches[0], { home: true }) : '<p class="empty">No matches yet. Once the first match is added, the results show up here.</p>'}
@@ -836,6 +904,7 @@
         <div class="head-row"><h2>Leaders</h2><span class="spacer"></span><span class="muted">${label}</span></div>
         <div class="cards">${list('Most games', 'p')}${list('Best win rate', 'rate', rate, s => s.rate + '%')}${list('Most wins', 'w')}</div>
         <p class="legend" style="margin:-4px 0 14px">Best win rate counts players with ${minG} or more games${per === 'month' ? ' this month' : ''}.</p>
+        ${potmLine()}
         </div>
         <div class="hc">${db.media.length ? `<div class="head-row"><h2>Gallery</h2><span class="spacer"></span><a href="#/gallery">Open gallery</a></div><div class="ggrid small">${db.media.slice(0, 4).map(gcard).join('')}</div>` : ''}</div></div>
       </div>`;
@@ -1611,6 +1680,7 @@
     const on = k => { const a = document.querySelector(`#nav a[data-r="${k}"]`); if (a) a.classList.add('on'); };
     let m;
     if (h === '/') { on('home'); viewLanding(); }
+    else if (h === '/hall') { on('home'); viewHall(); }
     else if (h === '/leaderboard') { on('leaderboard'); viewLeaderboard(); }
     else if (h === '/matches') { on('matches'); viewMatches(); }
     else if (h === '/players') { on('players'); viewPlayers(); }
