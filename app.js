@@ -609,13 +609,16 @@
   function cardFrame(c, title, sub) {
     const H = c.canvas.height;
     c.fillStyle = CARD.ink; c.fillRect(0, 0, CARD.w, H);
-    c.fillStyle = CARD.orange; c.fillRect(0, 0, 18, H);
-    cardText(c, (CFG.SITE_NAME || 'Football Community'), 70, 80, `700 34px ${BODY}`, '#fff', 'left', 940);
-    cardText(c, CFG.SHARE_INFO || '6:00 AM, Diego Sports Academy', 70, 124, `600 28px ${BODY}`, CARD.orange, 'left', 940);
-    let ts = 104; c.font = `900 ${ts}px ${DISPLAY}`; while (ts > 56 && c.measureText(title).width > 940) { ts -= 4; c.font = `900 ${ts}px ${DISPLAY}`; }   // long titles shrink to fit
-    cardText(c, title, 70, 224, `900 ${ts}px ${DISPLAY}`, '#fff', 'left', 940);
-    if (sub) cardText(c, sub, 70, 266, `500 34px ${BODY}`, CARD.muted, 'left', 940);
-    if (siteShort()) cardText(c, siteShort(), 70, H - 40, `600 28px ${BODY}`, CARD.muted, 'left', 940);
+    c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(0, 0, CARD.w, 160);   // header band
+    c.save(); c.translate(70, 38); c.scale(88 / 207.5, 88 / 207.5); c.fillStyle = '#fff'; c.fill(new Path2D('M0 0V158.62L16.88 167.75V18.2H24.25V173.5L42.38 182.5V18.2H50V187L67.62 197.25V0ZM76.495 0V201L84.875 207.5L94.255 201V103.12H113.375V85.12H94.255V18.2H102V67.75H118.125V0ZM127 0V182.5L169.58 158.62V95.88H152.25V148L145.32 151.75V18.2H152.25V85.12H169.58V0Z')); c.restore();   // MFC mark
+    cardText(c, (CFG.SITE_NAME || 'Football Community').toUpperCase(), 186, 84, `900 42px ${DISPLAY}`, '#fff', 'left', 820);
+    cardText(c, CFG.SHARE_INFO || '6:00 AM, Diego Sports Academy', 186, 122, `500 27px ${BODY}`, CARD.muted, 'left', 820);
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(0, 160, CARD.w, 1.5);
+    c.fillStyle = CARD.orange; c.fillRect(70, 158, 84, 5);   // accent under the logo
+    let ts = 90; c.font = `900 ${ts}px ${DISPLAY}`; while (ts > 52 && c.measureText(title).width > 940) { ts -= 4; c.font = `900 ${ts}px ${DISPLAY}`; }   // long titles shrink to fit
+    cardText(c, title, 70, 244, `900 ${ts}px ${DISPLAY}`, '#fff', 'left', 940);
+    if (sub) cardText(c, sub, 70, 284, `500 32px ${BODY}`, CARD.muted, 'left', 940);
+    if (siteShort()) cardText(c, siteShort(), 70, H - 40, `600 26px ${BODY}`, CARD.muted, 'left', 940);
   }
   async function renderCard(kind, id) {
     try { await Promise.all([document.fonts.load(`900 40px 'Big Shoulders Display'`), document.fonts.load(`600 30px 'Figtree'`)]); } catch (e) {}
@@ -666,21 +669,21 @@
       const info = Stats.playerOfMonth(db, String(id)); if (!info) return null;
       const w = info.winners[0], p = db.players.find(x => x.id === w.id) || { name: w.name, photo: '' };
       cardFrame(c, 'Player of the month', monthLabel(info.key));
-      const img = await loadPhoto(p), cx = 200, cy = 400, r = 110;
+      const img = await loadPhoto(p), cx = 200, cy = 445, r = 110;
       c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.closePath(); c.clip();
       if (img) { const m = Math.min(img.width, img.height); c.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, cx - r, cy - r, 2 * r, 2 * r); }
       else { c.fillStyle = CARD.soft; c.fillRect(cx - r, cy - r, 2 * r, 2 * r); cardText(c, (p.name || '?').trim()[0].toUpperCase(), cx, cy + 36, `800 110px ${BODY}`, '#fff', 'center'); }
       c.restore(); c.beginPath(); c.arc(cx, cy, r + 5, 0, 7); c.lineWidth = 10; c.strokeStyle = CARD.orange; c.stroke();
-      cardText(c, potmNames(info), 350, 392, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
-      cardText(c, info.winners.length > 1 ? 'Shared award' : info.final ? 'Winner' : 'Leading now', 350, 450, `600 34px ${BODY}`, CARD.orange, 'left', 660);
+      cardText(c, potmNames(info), 350, 437, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
+      cardText(c, info.winners.length > 1 ? 'Shared award' : info.final ? 'Winner' : 'Leading now', 350, 495, `600 34px ${BODY}`, CARD.orange, 'left', 660);
       const tiles = [[w.pts, 'Points'], [w.w, 'Wins'], [w.d, 'Draws'], [w.l, 'Losses'], [w.p, 'Games'], [w.goals, 'Scored in']];
       tiles.forEach(([v, k], i) => {
-        const x = 70 + (i % 3) * 320, y = 590 + Math.floor(i / 3) * 180;
+        const x = 70 + (i % 3) * 320, y = 635 + Math.floor(i / 3) * 180;
         cardRR(c, x, y, 300, 160, 20); c.fillStyle = CARD.soft; c.fill();
         cardText(c, v, x + 26, y + 96, `900 86px ${DISPLAY}`, '#fff'); cardText(c, k, x + 26, y + 137, `600 28px ${BODY}`, CARD.muted);
       });
       const nx = info.ranked.filter(x => info.winners.indexOf(x) < 0).slice(0, 2);
-      if (nx.length) cardText(c, 'Next: ' + nx.map(x => `${x.name} (${x.pts})`).join(', '), 70, 1015, `600 30px ${BODY}`, CARD.muted, 'left', 940);
+      if (nx.length) cardText(c, 'Next: ' + nx.map(x => `${x.name} (${x.pts})`).join(', '), 70, 1075, `600 30px ${BODY}`, CARD.muted, 'left', 940);
       name = 'player-of-the-month-' + info.key;
     } else if (kind === 'nb') {
       const m0 = db.matches[0], all = newWinners(); if (!m0 || !all.length) return null;
@@ -886,14 +889,12 @@
     const heroPics = db.media.filter(x => x.type === 'photo' && x.hero);
     const heroStart = heroPics.length ? Math.floor(Math.random() * heroPics.length) : 0, heroPhoto = heroPics[heroStart];
     $('#app').innerHTML = `
-      <section class="hero${heroPhoto ? ' has-photo' : ''}">${heroPhoto ? '<div class="hbg on" id="hbg0"></div><div class="hbg" id="hbg1"></div>' : ''}<div class="wrap hero-in">
-        <h1 class="hero-t">${esc(CFG.SITE_NAME || 'Football Community')}</h1>
-        ${CFG.TAGLINE ? `<p class="hero-s">${esc(CFG.TAGLINE)}</p>` : ''}
-        ${CFG.PLAY_INFO ? `<p class="hero-i">${PIN}${esc(CFG.PLAY_INFO)}</p>` : ''}
+      <section class="hero${heroPhoto ? ' has-photo' : ''}"><div class="wrap hero-in">${heroPhoto ? '<div class="hbg on" id="hbg0"></div><div class="hbg" id="hbg1"></div>' : ''}
+        <div class="hero-main"><div class="hero-meta"><div class="hero-logo"><svg class="lg go" viewBox="-4 -4 177.6 215.5" aria-hidden="true"><defs><clipPath id="lgY"><path d="M0 0V158.62L16.88 167.75V18.2H24.25V173.5L42.38 182.5V18.2H50V187L67.62 197.25V0Z"/><path d="M76.495 0V201L84.875 207.5L94.255 201V103.12H113.375V85.12H94.255V18.2H102V67.75H118.125V0Z"/><path d="M127 0V182.5L169.58 158.62V95.88H152.25V148L145.32 151.75V18.2H152.25V85.12H169.58V0Z"/></clipPath></defs><g clip-path="url(#lgY)"><rect class="w o" x="-5" y="-5" width="180" height="220"/><rect class="w h" x="-5" y="-5" width="180" height="220"/></g><path class="t" pathLength="1" d="M0 0V158.62L16.88 167.75V18.2H24.25V173.5L42.38 182.5V18.2H50V187L67.62 197.25V0Z"/><path class="t" pathLength="1" d="M76.495 0V201L84.875 207.5L94.255 201V103.12H113.375V85.12H94.255V18.2H102V67.75H118.125V0Z"/><path class="t" pathLength="1" d="M127 0V182.5L169.58 158.62V95.88H152.25V148L145.32 151.75V18.2H152.25V85.12H169.58V0Z"/></svg></div><i class="hero-bar"></i>${CFG.PLAY_INFO ? (() => { const i = String(CFG.PLAY_INFO).indexOf(','), a = i > 0 ? CFG.PLAY_INFO.slice(0, i) : CFG.PLAY_INFO, b = i > 0 ? CFG.PLAY_INFO.slice(i + 1).trim() : ''; return `<div class="hero-when"><b>${esc(a)}</b>${b ? esc(b) : ''}</div>`; })() : ''}</div>
+        <h1 class="hero-t">${esc(CFG.SITE_NAME || 'Football Community')}</h1>${CFG.TAGLINE ? `<p class="hero-s">${esc(CFG.TAGLINE)}</p>` : ''}</div>
         <div class="hero-stats">${stat(db.matches.length, 'Matches')}${stat(db.players.length, 'Players')}${stat(monthGames, 'This month')}</div>
-        <div class="hero-cta"><a class="btn primary" href="#/leaderboard">View leaderboard</a><a class="btn ghost-light" href="#/players">Meet the players</a></div>
       </div></section>
-      <div class="wrap page" style="padding-top:0">
+      <div class="wrap page home-b" style="padding-top:0">
         ${highlights ? `<div class="hls" id="hls">${highlights}</div><div class="hdots" id="hdots" aria-hidden="true"></div>` : ''}
         ${potmHtml(potmWinnerCard())}
         <div class="home2"><div class="ha">
@@ -1653,8 +1654,24 @@
       $('#login').onclick = openLogin;
     }
     const fl = $('#footLogin'); if (fl) fl.onclick = e => { e.preventDefault(); openLogin(); };
+    const fin = $('#footInstall'); if (fin) { if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) fin.hidden = true; else fin.onclick = e => { e.preventDefault(); openInstall(); }; }
     const fi = $('#footInfo'); if (fi) fi.textContent = (window.CONFIG && CONFIG.SITE_NAME) || '';
   }
+  let installEv = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+  function openInstall() {
+    const m = $('#modal'); $('#modalCard').innerHTML = `<h3>Add to home screen</h3>
+      <p class="muted" style="margin:0 0 12px">Open the site like an app, with the MFC icon on your phone.</p>
+      <div class="f"><b>iPhone, in Safari</b><ol class="how"><li>Tap the Share button at the bottom.</li><li>Choose Add to Home Screen.</li><li>Tap Add.</li></ol></div>
+      <div class="f"><b>Android, in Chrome</b><ol class="how"><li>Tap the three dots at the top right.</li><li>Choose Add to Home screen or Install app.</li><li>Tap Add.</li></ol></div>
+      <div class="row">${installEv ? '<button id="in-go">Install now</button>' : ''}<button class="ghost" id="in-x">Close</button></div>`;
+    m.hidden = false;
+    const close = () => (m.hidden = true);
+    $('#in-x').onclick = close;
+    const go = $('#in-go'); if (go) go.onclick = async () => { try { installEv.prompt(); await installEv.userChoice; } catch (e) {} installEv = null; close(); };
+    m.onclick = e => { if (e.target === m) close(); };
+  }
+
   function openLogin() {
     const m = $('#modal'); $('#modalCard').innerHTML = `<h3>Admin login</h3>
       <div class="f"><label for="lg-p">Admin passcode</label><input id="lg-p" type="password" autocomplete="current-password"></div>
