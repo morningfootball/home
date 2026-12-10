@@ -947,3 +947,6 @@ button.bitem{display:block;width:100%;background:none;border:0;padding:0;cursor:
 .phead .ghost-light,.phead .sharebtn.light{color:var(--text)!important;border:1px solid var(--line-strong)!important;background:var(--card)!important}
 .how{margin:6px 0 0;padding-left:20px;line-height:1.7}
 #footInstall{margin-left:auto;margin-right:18px}
+/* last-5 squares on the profile: keep the W / D / L letters white and easy to read */
+.phead .pform .fm{color:#fff;font-size:13px;font-weight:800;width:25px;height:25px;border-radius:6px;text-shadow:0 1px 0 rgba(0,0,0,.18)}
+.phead .pform .formrow{gap:4px}
