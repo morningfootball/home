@@ -553,7 +553,7 @@
   const ADD_BTN = '<a class="btn primary add-match" href="#/match/new">Add match</a>';
   const SHARE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
   const shareBtn = (key, cls) => `<button type="button" class="sharebtn ${cls || ''}" data-share="${key}" aria-label="Share">${SHARE_ICON}<span>Share</span></button>`;
-  let lbShare = null, heroTimer = 0, liveTimer = 0;
+  let lbShare = null, hlShare = {}, heroTimer = 0, liveTimer = 0;
   const HERO_MS = CFG.HERO_SECONDS ? CFG.HERO_SECONDS * 1000 : 7000;
   const CARD = { w: 1080, h: 1080, ink: '#0E1B2C', soft: '#1C2E47', orange: '#FF6B1A', blue: '#2D5BE3', paper: '#F1F4F8', muted: '#9FB0C6' };
   const DISPLAY = "'Big Shoulders Display','Arial Narrow','Roboto Condensed',Impact,sans-serif", BODY = "'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
@@ -638,6 +638,40 @@
       });
       if (!rows.length) cardText(c, 'No games yet', 70, 420, `600 40px ${BODY}`, CARD.muted);
       name = 'leaderboard';
+    } else if (kind === 'hl') {
+      const h = hlShare[id]; if (!h) return null;
+      cardFrame(c, h.title, h.per);
+      const imgs = await Promise.all(h.rows.map(r0 => loadPhoto(db.players.find(x => x.id === r0.id))));
+      const medal = ['#F2B705', '#C3CCD8', '#E0955B'], mc = r0 => medal[Math.min(r0.rank, 3) - 1] || '#32465F';
+      const face = (r0, im, cx, cy, rr, ring, fs) => {
+        c.save(); c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.closePath(); c.clip();
+        if (im) { const m = Math.min(im.width, im.height); c.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, cx - rr, cy - rr, 2 * rr, 2 * rr); }
+        else { c.fillStyle = '#32465F'; c.fillRect(cx - rr, cy - rr, 2 * rr, 2 * rr); cardText(c, (r0.name || '?').trim()[0].toUpperCase(), cx, cy + fs * .36, `800 ${fs}px ${BODY}`, '#fff', 'center'); }
+        c.restore(); c.beginPath(); c.arc(cx, cy, rr + 5, 0, 7); c.lineWidth = ring; c.strokeStyle = mc(r0); c.stroke();
+      };
+      // first place gets the whole top of the card
+      const w1 = h.rows[0];
+      cardRR(c, 60, 330, 960, 440, 26); c.fillStyle = CARD.soft; c.fill(); c.fillStyle = mc(w1); c.fillRect(60, 360, 8, 380);
+      face(w1, imgs[0], 245, 550, 142, 12, 150);
+      cardRR(c, 440, 372, 96, 44, 22); c.fillStyle = mc(w1); c.fill(); cardText(c, w1.rank === 1 ? '1st' : w1.rank + 'th', 488, 403, `800 26px ${BODY}`, CARD.ink, 'center');
+      let nfs = 112; c.font = `900 ${nfs}px ${DISPLAY}`; while (nfs > 60 && c.measureText(w1.name).width > 540) { nfs -= 4; c.font = `900 ${nfs}px ${DISPLAY}`; }   // long names shrink to fit
+      cardText(c, w1.name, 440, 500, `900 ${nfs}px ${DISPLAY}`, '#fff', 'left', 540);
+      cardText(c, w1.detail, 440, 548, `500 28px ${BODY}`, CARD.muted, 'left', 540);
+      c.font = `900 190px ${DISPLAY}`; const vw = c.measureText(String(w1.v)).width;
+      cardText(c, w1.v, 440, 722, `900 190px ${DISPLAY}`, CARD.orange, 'left');
+      cardText(c, h.unit, 440 + vw + 18, 722, `700 40px ${BODY}`, CARD.muted, 'left', 960 - vw - 440);
+      // second and third sit side by side in one small line
+      h.rows.slice(1).forEach((r0, k, arr) => {
+        const bw = arr.length === 1 ? 960 : 468, x = 60 + k * 492, y = 800, bh = 150;
+        cardRR(c, x, y, bw, bh, 20); c.fillStyle = 'rgba(255,255,255,.06)'; c.fill();
+        face(r0, imgs[k + 1], x + 82, y + 75, 46, 6, 46);
+        c.beginPath(); c.arc(x + 48, y + 38, 20, 0, 7); c.fillStyle = mc(r0); c.fill(); cardText(c, r0.rank, x + 48, y + 47, `800 24px ${BODY}`, CARD.ink, 'center');
+        const vt = r0.v + (/^%/.test(h.unit) ? '%' : ''); c.font = `900 54px ${DISPLAY}`; const vw2 = c.measureText(vt).width;
+        cardText(c, r0.name, x + 150, y + 74, `800 34px ${BODY}`, '#fff', 'left', bw - 150 - vw2 - 26);
+        cardText(c, r0.detail, x + 150, y + 112, `500 22px ${BODY}`, CARD.muted, 'left', bw - 150 - 30);
+        cardText(c, vt, x + bw - 22, y + 82, `900 54px ${DISPLAY}`, '#fff', 'right');
+      });
+      name = 'top-3-' + id;
     } else if (kind === 'p') {
       const p = db.players.find(x => x.id === +id), s = p && Stats.computeStats(db, 'all').find(x => x.id === p.id); if (!s) return null;
       cardFrame(c, 'Player', '');
@@ -758,6 +792,7 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-share]'); if (!b) return;
+    if (b.closest('a')) e.preventDefault();
     const [k, id] = b.dataset.share.split(':'); shareCard(k, id, b);
   });
   const EARLIER_BTN = '<a class="btn ghost" href="#/match/earlier">Add earlier day</a>';
@@ -872,12 +907,14 @@
       const r = rankBy(key, src), s = r[0];
       if (!s) return '';
       const tied = r.filter(x => x[key] === s[key] && x.id !== s.id).map(x => esc(x.name));
-      return `<a class="hl ${cls}" href="#/player/${s.id}">
+      hlShare[cls] = { title, per: per2 || label, unit, rows: r.slice(0, 3).map(x => ({ id: x.id, name: x.name, v: x[key], rank: 1 + r.filter(y => y[key] > x[key]).length, detail: detail(x) })) };
+      return `<div class="hl ${cls}" role="link" tabindex="0" data-go="#/player/${s.id}">
+        <button type="button" class="nbshare" data-share="hl:${cls}" aria-label="Share ${title}" title="Share">${SHARE_ICON}</button>
         <div class="hl-top"><span class="hl-title">${title}</span><span class="hl-per">${per2 || label}</span></div>
         <div class="hl-main">${avatarById(s.id, 84)}
           <div class="hl-who"><div class="hl-name">${esc(s.name)}</div><div class="hl-sub">${detail(s)}</div></div>
           <div class="hl-num"><b>${s[key]}</b><span>${unit}</span></div></div>
-        ${tied.length ? `<div class="hl-tie"><b>Level with</b> ${tied.slice(0, 3).join(', ')}${tied.length > 3 ? ` and ${tied.length - 3} more` : ''}</div>` : ''}</a>`;
+        ${tied.length ? `<div class="hl-tie"><b>Level with</b> ${tied.slice(0, 3).join(', ')}${tied.length > 3 ? ` and ${tied.length - 3} more` : ''}</div>` : ''}</div>`;
     };
     const rate = st.filter(s => s.p >= minG).map(s => ({ ...s, rate: Math.round(s.winPct) }));
     const highlights = hl('wins', 'Most wins', 'w', 'wins', s => `${s.p} ${s.p === 1 ? 'game' : 'games'}, ${s.winPct.toFixed(0)}% win rate`)
@@ -914,6 +951,7 @@
     document.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => { const r = $('#nbw'); if (r) r.scrollBy({ left: +b.dataset.nb * r.clientWidth * 0.8, behavior: 'smooth' }); });
     bindGallery(db.media);
     const hs = $('#hls'), hd = $('#hdots');
+    document.querySelectorAll('.hl[data-go]').forEach(c => { c.onclick = e => { if (!e.target.closest('[data-share]')) location.hash = c.dataset.go; }; c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('[data-share]')) { e.preventDefault(); location.hash = c.dataset.go; } }; });
     if (hs && hd) {
       const cards = [...hs.children];
       hd.innerHTML = cards.map(() => '<i></i>').join('');
@@ -1061,7 +1099,7 @@
       ${chHtml}
       <div class="pltools"><div class="seg" role="group" aria-label="Filter">
         <button class="${filt === 'all' ? 'on' : ''}" data-f="all">All players</button><button class="${filt !== 'all' ? 'on' : ''}" data-f="regular">Regulars</button></div>
-        <button id="addPlayer">Add<span class="lg"> player</span></button></div>
+        <span class="plbtns"><a class="btn ghost small" href="#/compare">Compare</a><button id="addPlayer">Add<span class="lg"> player</span></button></span></div>
       ${filt !== 'all' ? `<p class="legend" style="margin:-6px 0 16px">Play ${REG.GAMES_PER_WEEK} games in a week to become a regular. You stay a regular for ${REG.GRACE_WEEKS} more weeks even if you miss games. This updates by itself.</p>` : ''}
       <div class="pgrid">${list.map(p => { const s = st.find(x => x.id === p.id); return `<div class="pcard">
         <a class="pc-top" href="#/player/${p.id}">${avatar(p, 64)}<div><div class="pc-name">${esc(p.name)}</div><div class="tags">${metaTags(p)}</div></div></a>
@@ -1210,7 +1248,7 @@
       <section class="phead">${avatar(p, 112)}<div style="flex:1;min-width:200px"><h1>${esc(p.name)}</h1>
         <div class="tags">${metaTags(p)}</div>
         <div class="pform">Last 5 ${dots(all.form) || '<span>No games yet</span>'}</div>${inGoal ? `<div class="pform">In goal <b>${inGoal}</b> ${inGoal === 1 ? 'match' : 'matches'}</div>` : ''}</div>
-        <div class="phbtns"><button class="ghost-light" id="editMe" style="background:transparent;border-color:rgba(255,255,255,.4)">${isAdmin() ? 'Edit player' : 'Update profile'}</button>${shareBtn('p:' + id, 'light')}</div></section>
+        <div class="phbtns"><button class="ghost-light" id="editMe" style="background:transparent;border-color:rgba(255,255,255,.4)">${isAdmin() ? 'Edit player' : 'Update profile'}</button><a class="sharebtn light" href="#/compare/${id}">${CMP_ICON}<span>Compare</span></a>${shareBtn('p:' + id, 'light')}</div></section>
       ${badgeEarned(bres, id)}
       <div class="strip">${cell(all.p, 'Games')}${cell(all.w, 'Wins')}${cell(all.d, 'Draws')}${cell(all.l, 'Losses')}${cell(all.winPct.toFixed(0) + '%', 'Win rate')}${cell(all.goals, 'Scored in')}</div>
       <p class="muted" style="margin:14px 0 0">This month: ${month.p} games, ${month.w} wins, scored in ${month.goals}.</p>
@@ -1219,6 +1257,59 @@
       <div class="tablewrap"><table><thead><tr><th>Date</th><th>Result</th><th>Margin</th><th>Scored</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted" style="text-align:center;padding:24px">No games yet.</td></tr>'}</tbody></table></div>`);
     $('#editMe').onclick = () => isAdmin() ? openPlayerEdit(id) : openProfileUpdate(id);
     bindBadgeTaps();
+  }
+
+
+  /* ---------------- Compare two players ---------------- */
+  const CMP_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/></svg>';
+  let cmpPeriod = 'all';
+  // matches where both players were in the line-ups: as team-mates, and against each other
+  function headToHead(a, b) {
+    const la = {}, lb = {};
+    db.lineups.forEach(l => { if (l.player_id === a) la[l.match_id] = l; else if (l.player_id === b) lb[l.match_id] = l; });
+    const o = { together: 0, tw: 0, td: 0, tl: 0, against: 0, aw: 0, bw: 0, dr: 0 };
+    Object.keys(la).forEach(id => {
+      const x = la[id], y = lb[id], m = y && db.matches.find(q => q.id === +id); if (!m) return;
+      const r = Stats.resultFor(x.team, m);
+      if (x.team === y.team) { o.together++; if (r === 'W') o.tw++; else if (r === 'D') o.td++; else o.tl++; }
+      else { o.against++; if (r === 'W') o.aw++; else if (r === 'L') o.bw++; else o.dr++; }
+    });
+    return o;
+  }
+  function viewCompare(ida, idb) {
+    const players = db.players.slice().sort((x, y) => x.name.localeCompare(y.name));
+    const A = db.players.find(p => p.id === ida), B = db.players.find(p => p.id === idb);
+    const opts = (sel, other) => `<option value="">Choose a player</option>${players.filter(p => p.id !== other).map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}`;
+    const pick = `<div class="cmp-pick"><select id="cmpA" aria-label="First player">${opts(ida, idb)}</select><span class="cmp-vs">vs</span><select id="cmpB" aria-label="Second player">${opts(idb, ida)}</select></div>`;
+    let body = '';
+    if (A && B) {
+      const sa = Stats.computeStats(db, cmpPeriod).find(s => s.id === A.id), sb = Stats.computeStats(db, cmpPeriod).find(s => s.id === B.id);
+      const h = headToHead(A.id, B.id);
+      const row = (label, va, vb, fmt, lowerBetter) => {
+        const f = fmt || (v => v), mx = Math.max(va, vb, 0.0001), better = va === vb ? 0 : (lowerBetter ? va < vb : va > vb) ? 1 : 2;
+        return `<div class="cmp-row"><b class="${better === 1 ? 'win' : ''}">${f(va)}</b><span>${label}</span><b class="${better === 2 ? 'win' : ''}">${f(vb)}</b>
+          <div class="cmp-bars"><u class="a" style="width:${(va / mx * 100).toFixed(0)}%"></u><u class="b" style="width:${(vb / mx * 100).toFixed(0)}%"></u></div></div>`;
+      };
+      const pct = v => v.toFixed(0) + '%', one = v => v.toFixed(2);
+      const none = !sa.p && !sb.p;
+      body = `<div class="cmp-head"><a href="#/player/${A.id}" class="cmp-a">${avatar(A, 84)}<b>${esc(A.name)}</b></a><a href="#/player/${B.id}" class="cmp-b">${avatar(B, 84)}<b>${esc(B.name)}</b></a></div>
+        <div class="seg cmp-seg" role="group" aria-label="Period"><button class="${cmpPeriod === 'all' ? 'on' : ''}" data-p="all">All time</button><button class="${cmpPeriod === 'month' ? 'on' : ''}" data-p="month">This month</button></div>
+        ${none ? '<p class="empty">Neither player has a game in this period yet.</p>' : `<div class="cmp-card">
+          ${row('Games', sa.p, sb.p)}${row('Wins', sa.w, sb.w)}${row('Win rate', sa.winPct, sb.winPct, pct)}${row('Draws', sa.d, sb.d)}${row('Losses', sa.l, sb.l, null, true)}${row('Scored in', sa.goals, sb.goals)}${row('Goals per game', sa.gpg, sb.gpg, one)}${row('Points', sa.pts, sb.pts)}
+          <div class="cmp-row cmp-form"><span class="fa">${dots(sa.form) || '-'}</span><span>Last 5</span><span class="fb">${dots(sb.form) || '-'}</span></div></div>`}
+        <h2>Head to head</h2>
+        ${h.together + h.against ? `<div class="cmp-card cmp-h2h">
+          <div class="cmp-split"><div><b class="a">${h.aw}</b><span>${esc(A.name)} won</span></div><div><b>${h.dr}</b><span>Drawn</span></div><div><b class="b">${h.bw}</b><span>${esc(B.name)} won</span></div></div>
+          <p class="muted">${h.against} ${h.against === 1 ? 'match' : 'matches'} on opposite teams.</p>
+          <div class="cmp-split"><div><b>${h.tw}</b><span>Won together</span></div><div><b>${h.td}</b><span>Drawn</span></div><div><b>${h.tl}</b><span>Lost together</span></div></div>
+          <p class="muted">${h.together} ${h.together === 1 ? 'match' : 'matches'} as team-mates${h.together ? `, ${(h.tw / h.together * 100).toFixed(0)}% won together` : ''}.</p></div>` : `<p class="empty">${esc(A.name)} and ${esc(B.name)} have not played in the same match yet.</p>`}`;
+    } else {
+      body = `<p class="empty">${A ? 'Now choose a second player.' : 'Choose two players to compare their stats and see how they do head to head.'}</p>`;
+    }
+    $('#app').innerHTML = page(`<a class="back" href="${A ? '#/player/' + A.id : '#/players'}">${CHEV}${A ? esc(A.name) : 'Players'}</a>${ph('Compare players', 'Stats side by side, and how they do against each other')}${pick}${body}`);
+    const go = () => { const a = $('#cmpA').value, b = $('#cmpB').value; location.hash = '#/compare' + (a ? '/' + a + (b ? '/' + b : '') : (b ? '/' + b : '')); };
+    $('#cmpA').onchange = go; $('#cmpB').onchange = go;
+    document.querySelectorAll('.cmp-seg button').forEach(b => b.onclick = () => { cmpPeriod = b.dataset.p; viewCompare(ida, idb); });
   }
 
   /* ---------------- Badges page + popup ---------------- */
@@ -1528,7 +1619,7 @@
 
 
   /* ---------------- Admin: site statistics ---------------- */
-  const PAGE_NAMES = { '/': 'Home', '/leaderboard': 'Leaderboard', '/matches': 'Matches', '/players': 'Players', '/gallery': 'Gallery', '/badges': 'Badges', '/player': 'Player profiles', '/match': 'Add a match' };
+  const PAGE_NAMES = { '/': 'Home', '/leaderboard': 'Leaderboard', '/matches': 'Matches', '/players': 'Players', '/gallery': 'Gallery', '/badges': 'Badges', '/player': 'Player profiles', '/compare': 'Compare players', '/match': 'Add a match' };
   const fmtSecs = n => (n >= 60 ? Math.floor(n / 60) + 'm ' + String(n % 60).padStart(2, '0') + 's' : n + 's');
   const shortDate = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   // tap or hover a column to read its numbers (a column is narrow, so the nearest one to the finger is used)
@@ -1707,6 +1798,7 @@
     else if (h === '/loading' && !LIVE) { $('#app').innerHTML = LOADER_HTML; if (window.__kkStart) window.__kkStart(); }   // preview only: hold the loading screen on view
     else if ((m = h.match(/^\/badges(?:\/(\d+))?$/))) { on('players'); viewBadges(m[1] ? +m[1] : 0); }
     else if ((m = h.match(/^\/player\/(\d+)$/))) { on('players'); viewPlayer(+m[1]); }
+    else if ((m = h.match(/^\/compare(?:\/(\d+)(?:\/(\d+))?)?$/))) { on('players'); viewCompare(m[1] ? +m[1] : 0, m[2] ? +m[2] : 0); }
     else if (h === '/match/new') { on('new'); if (!F || F.id || F.earlier) F = newForm(); viewMatchForm(); }
     else if (h === '/match/earlier') {
       on('matches');
