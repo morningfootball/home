@@ -731,7 +731,7 @@
         else { c.fillStyle = CARD.soft; c.fillRect(cx - r, cy - r, 2 * r, 2 * r); cardText(c, (p.name || '?').trim()[0].toUpperCase(), cx, cy + 36, `800 110px ${BODY}`, '#fff', 'center'); }
         c.restore(); c.beginPath(); c.arc(cx, cy, r + 5, 0, 7); c.lineWidth = 10; c.strokeStyle = CARD.orange; c.stroke();
         cardText(c, p.name, 350, 440, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
-        cardText(c, 'earned a new badge', 350, 496, `600 34px ${BODY}`, CARD.muted, 'left', 660);
+        cardText(c, one.l.id === 'duo' && one.l.partner ? 'earned a new badge with ' + pname(one.l.partner) : 'earned a new badge', 350, 496, `600 34px ${BODY}`, one.l.id === 'duo' && one.l.partner ? '#fff' : CARD.muted, 'left', 680);   // the dynamic duo badge names the partner
         if (bi) c.drawImage(bi, 410, 590, 260, 302);
         cardText(c, one.s.name, 540, 934, `900 60px ${DISPLAY}`, '#fff', 'center', 900);
         cardWrap(c, badgeWhy(one.l.id, one.s.n), 540, 982, `600 28px ${BODY}`, CARD.muted, 'center', 880, 36, 2);
@@ -744,7 +744,7 @@
           if (imgs[i]) c.drawImage(imgs[i], x + 90, y + 20, 120, 139);
           cardText(c, pname(w.pid), x + 150, y + 205, `700 34px ${BODY}`, '#fff', 'center', 270);
           cardText(c, w.s.name, x + 150, y + 250, `600 28px ${BODY}`, CARD.orange, 'center', 270);
-          cardWrap(c, badgeWhy(w.l.id, w.s.n, true), x + 150, y + 280, `500 21px ${BODY}`, CARD.muted, 'center', 272, 25, 2);
+          cardWrap(c, w.l.id === 'duo' && w.l.partner ? 'With ' + pname(w.l.partner) : badgeWhy(w.l.id, w.s.n, true), x + 150, y + 280, `500 21px ${BODY}`, CARD.muted, 'center', 272, 25, 2);
         });
         if (list.length > 6) cardText(c, `+${list.length - 6} more`, 70, 1010, `700 30px ${BODY}`, CARD.muted);
         name = 'new-badges-' + m0.played_on;
