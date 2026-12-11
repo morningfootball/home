@@ -725,13 +725,29 @@
       if (id !== 'all') { const [pid, lid, n] = String(id).split('~'); one = all.find(w => w.pid === +pid && w.l.id === lid && w.s.n === +n); if (!one) return null; list = [one]; }
       cardFrame(c, one ? 'New badge' : 'New badges', fmtDate(m0.played_on));
       if (one) {
-        const p = db.players.find(x => x.id === one.pid) || { name: pname(one.pid), photo: '' }, img = await loadPhoto(p), bi = await loadBadgeImg(one.l, one.s), cx = 200, cy = 440, r = 110;
-        c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.closePath(); c.clip();
-        if (img) { const mm = Math.min(img.width, img.height); c.drawImage(img, (img.width - mm) / 2, (img.height - mm) / 2, mm, mm, cx - r, cy - r, 2 * r, 2 * r); }
-        else { c.fillStyle = CARD.soft; c.fillRect(cx - r, cy - r, 2 * r, 2 * r); cardText(c, (p.name || '?').trim()[0].toUpperCase(), cx, cy + 36, `800 110px ${BODY}`, '#fff', 'center'); }
-        c.restore(); c.beginPath(); c.arc(cx, cy, r + 5, 0, 7); c.lineWidth = 10; c.strokeStyle = CARD.orange; c.stroke();
-        cardText(c, p.name, 350, 440, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
-        cardText(c, one.l.id === 'duo' && one.l.partner ? 'earned a new badge with ' + pname(one.l.partner) : 'earned a new badge', 350, 496, `600 34px ${BODY}`, one.l.id === 'duo' && one.l.partner ? '#fff' : CARD.muted, 'left', 680);   // the dynamic duo badge names the partner
+        const p = db.players.find(x => x.id === one.pid) || { name: pname(one.pid), photo: '' }, bi = await loadBadgeImg(one.l, one.s);
+        const q = one.l.id === 'duo' && one.l.partner ? (db.players.find(x => x.id === one.l.partner) || { name: pname(one.l.partner), photo: '' }) : null;
+        const [img, img2] = await Promise.all([loadPhoto(p), q ? loadPhoto(q) : null]);
+        const face = (pl, im, cx, cy, r) => {
+          c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.closePath(); c.clip();
+          if (im) { const mm = Math.min(im.width, im.height); c.drawImage(im, (im.width - mm) / 2, (im.height - mm) / 2, mm, mm, cx - r, cy - r, 2 * r, 2 * r); }
+          else { c.fillStyle = CARD.soft; c.fillRect(cx - r, cy - r, 2 * r, 2 * r); cardText(c, (pl.name || '?').trim()[0].toUpperCase(), cx, cy + r * .33, `800 ${Math.round(r * 1.0)}px ${BODY}`, '#fff', 'center'); }
+          c.restore(); c.beginPath(); c.arc(cx, cy, r + 5, 0, 7); c.lineWidth = 10; c.strokeStyle = CARD.orange; c.stroke();
+        };
+        const fit = (t, px, w) => { let f = px; c.font = `900 ${f}px ${DISPLAY}`; while (f > 44 && c.measureText(t).width > w) { f -= 4; c.font = `900 ${f}px ${DISPLAY}`; } return f; };
+        if (q) {
+          // a duo is two people: both photos get the same size and weight
+          face(p, img, 160, 440, 82); face(q, img2, 396, 440, 82);
+          cardText(c, '&', 278, 460, `900 56px ${DISPLAY}`, CARD.orange, 'center');
+          const f1 = fit(p.name, 84, 500), f2 = fit(q.name, 84, 500);
+          cardText(c, p.name, 520, 420, `900 ${Math.min(f1, f2)}px ${DISPLAY}`, '#fff', 'left', 500);
+          cardText(c, q.name, 520, 420 + Math.min(f1, f2) * .98, `900 ${Math.min(f1, f2)}px ${DISPLAY}`, '#fff', 'left', 500);
+          cardText(c, 'earned a new badge together', 520, 420 + Math.min(f1, f2) * .98 + 56, `600 32px ${BODY}`, CARD.muted, 'left', 500);
+        } else {
+          face(p, img, 200, 440, 110);
+          cardText(c, p.name, 350, 440, `900 96px ${DISPLAY}`, '#fff', 'left', 660);
+          cardText(c, 'earned a new badge', 350, 496, `600 34px ${BODY}`, CARD.muted, 'left', 680);
+        }
         if (bi) c.drawImage(bi, 410, 590, 260, 302);
         cardText(c, one.s.name, 540, 934, `900 60px ${DISPLAY}`, '#fff', 'center', 900);
         cardWrap(c, badgeWhy(one.l.id, one.s.n), 540, 982, `600 28px ${BODY}`, CARD.muted, 'center', 880, 36, 2);
